@@ -83,3 +83,46 @@ def test_reconcile_raises_when_all_deltas_too_old():
 
     with pytest.raises(ValueError, match="No usable deltas"):
         reconcile(snapshot, deltas)
+
+
+def test_reconcile_accepts_overlapping_deltas():
+    snapshot = make_snapshot(last_update_id=100)
+
+    deltas = [
+        make_delta(101, 105),
+        make_delta(104, 108),
+        make_delta(109, 112),
+    ]
+
+    result = reconcile(snapshot, deltas)
+
+    assert len(result) == 3
+    assert result[-1].final_update_id == 112
+
+
+def test_reconcile_discards_stale_deltas():
+    snapshot = make_snapshot(last_update_id=100)
+
+    deltas = [
+        make_delta(90, 95),
+        make_delta(98, 103),
+        make_delta(103, 108),
+    ]
+
+    result = reconcile(snapshot, deltas)
+
+    assert len(result) == 2
+    assert result[0].final_update_id == 103
+
+
+def test_reconcile_rejects_real_gap_after_overlap():
+    snapshot = make_snapshot(last_update_id=100)
+
+    deltas = [
+        make_delta(98, 103),
+        make_delta(103, 108),
+        make_delta(110, 115),
+    ]
+
+    with pytest.raises(ValueError, match="Gap detected"):
+        reconcile(snapshot, deltas)
